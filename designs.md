@@ -75,9 +75,9 @@
 | M-11 | Charge Tab | Bottom nav tab 4 | No (prompt) | Entry method selector |
 | M-12 | Charge — QR Scan Overlay | Full-screen overlay | Yes | Camera scan |
 | M-13 | Charge — Manual ID Entry | Sheet / modal | Yes | Keyboard entry |
-| M-14 | Charge — Socket Detail | Full screen | Yes | Pre-session screen |
-| M-15 | Charge — Wallet Insufficient | Inline state | Yes | Top-up prompt |
-| M-16 | Charge — STK Push Wait | Blocking overlay | Yes | M-Pesa 60s countdown |
+| M-14 | Charge — Socket Detail | Full screen | Yes | Pre-plug-in info screen — charging starts automatically on plug-in |
+| M-15 | Charge — Wallet Insufficient | Inline state | Yes | Top-up prompt (shown after plug-in if balance insufficient) |
+| M-16 | Charge — Active Session (auto-started) | Full screen | Yes | App navigated here automatically via SignalR on plug-in |
 | M-17 | Charge — Active Session | Full screen | Yes | Live real-time card |
 | M-18 | Charge — Idle Warning Banner | Inline banner on M-17 | Yes | Idle fee notice |
 | M-19 | Charge — Session Summary | Full screen | Yes | Post-session receipt |
@@ -332,13 +332,14 @@ Base-8 grid (8dp / 8px):
 ├──────────────────────────────────────────┤
 │  Estimated time: 30%→80% ≈ 30 min        │
 ├──────────────────────────────────────────┤
-│            [Start Charge →]              │
+│   ⚡ Plug in to start charging            │
+│      No button press needed              │
 └──────────────────────────────────────────┘
 ```
 
-- "Start Charge" is **disabled** with a tooltip when the charger is Faulted or Offline: "This charger is currently unavailable."
-- If guest, "Start Charge" opens the sign-in screen and returns to this charger after login.
-- All EPRA Guideline 12 fields (operator name, network provider, access information) are always shown.
+- The "Start Charge" button is replaced with a plug-in instruction. Session starts automatically when the driver inserts the connector.
+- If the charger is Faulted or Offline, the plug-in instruction shows as disabled with a tooltip: "This charger is currently unavailable."
+- If guest, viewing socket detail is allowed but a sign-in prompt appears on the screen explaining that authentication is required before plugging in.
 
 **Accessibility:**
 - Charger list below map provides full keyboard/screen-reader access with `role="list"`.
@@ -390,7 +391,7 @@ Base-8 grid (8dp / 8px):
 ┌──────────────────────────────────────────────────────┐
 │  Start a Charge                                      │
 │                                                      │
-│  How would you like to find your charger?            │
+│  Find your charger, then plug in to start            │
 │                                                      │
 │  ┌─────────────────┐  ┌─────────────────┐            │
 │  │  🗺  Select on  │  │  📷  Scan QR    │            │
@@ -414,6 +415,7 @@ Base-8 grid (8dp / 8px):
 - **Enter Charger ID** → monospace text input. Shows an error if the charger is not found.
 - Wallet balance shown to authenticated users. Guests see a "Sign in to check your balance" placeholder.
 - Guest tapping any action → sign-in screen with return destination preserved.
+- All flows converge at the socket detail screen. **Charging starts automatically when the driver plugs in — no "Start Charge" button tap needed.**
 
 
 ### 3.6 Charge — Socket Detail (W-05)
@@ -438,16 +440,16 @@ Base-8 grid (8dp / 8px):
 │  Pricing (EPRA Guideline 8)                                  │
 │  KSh 18.00 / kWh  |  KSh 0.50 / min  |  KSh 0.00 session   │
 │                                                               │
-│  Your Battery     42% SOC  →  Estimated: ≈ 49 min to full    │
-│                                                               │
 │  Charge Target    [──────●──────] 80%                        │
 │  Stop when my battery reaches: 80%                           │
 │                                                               │
 │  Cost Estimate    ~KSh 32–45 to reach 80%                    │
+│  (Updated with your battery's actual data when you plug in)  │
 │  Wallet Balance   KSh 454.75  ✓  Sufficient                  │
 │                                                               │
 │  ┌─────────────────────────────────────────────────────┐     │
-│  │             [Start Charge  →]                        │     │
+│  │   ⚡  Plug in to start charging automatically         │     │
+│  │      No button press needed                          │     │
 │  └─────────────────────────────────────────────────────┘     │
 │                                                               │
 │  Idle fee: KSh 0.50/min after 10 min grace period            │
@@ -456,10 +458,11 @@ Base-8 grid (8dp / 8px):
 
 **Interaction rules:**
 - Target slider: range 50–100%, default 80%. Cost estimate refreshes on slider stop.
-- If wallet balance is insufficient → "Start Charge" disabled + "Top Up Wallet" CTA shown.
-- Faulted or Offline charger → "Start Charge" disabled, red status badge, tooltip explains.
-- Idle fee note is always visible below the CTA.
-- On "Start Charge" tap: session initiates, app listens for status update, navigates to active session on success.
+- **There is no "Start Charge" button.** The session starts automatically when the driver plugs in. The CAN handshake fires `StatusNotification (Preparing)` which triggers the wallet check and hold creation.
+- If wallet balance is insufficient after plug-in → `RemoteStopTransaction` sent, app shows "Top Up Wallet" CTA. Driver can top up and plug in again.
+- Faulted or Offline charger → plug-in indicator shown as disabled with explanation tooltip.
+- Idle fee note is always visible.
+- On plug-in: SignalR push navigates app automatically to active session screen.
 
 ---
 
@@ -468,7 +471,8 @@ Base-8 grid (8dp / 8px):
 ```
 ┌──────────────────────────────────────────────────────────┐
 │  ← Back (session continues in background)                │
-│  Charging in Progress   Westgate Mall · Outlet 1         │
+│  ⚡ Charging in Progress   Westgate Mall · Outlet 1       │
+│  Started automatically on plug-in                        │
 │                                                          │
 │  ┌───────────────────────────────────────────────────┐  │
 │  │  🔋 65%  ████████████░░░░░░░░ (animated live)     │  │
@@ -478,7 +482,8 @@ Base-8 grid (8dp / 8px):
 │  │  Power          6.5 kW                            │  │
 │  │  Time elapsed   00:23:14                          │  │
 │  │  Est. remaining ≈ 8 min (to 80% target)           │  │
-│  │  Wallet hold    KSh 60.00 (reserved)              │  │
+│  │  Wallet held    KSh 60.00 (reserved)              │  │
+│  │  You'll only pay actual usage                     │  │
 │  └───────────────────────────────────────────────────┘  │
 │                                                          │
 │  [⏹ Stop Charging]                                       │
@@ -1038,9 +1043,9 @@ Email field → confirmation message. "Back to Sign In" link.
 └─────────────────────────────┘
 ```
 
-- "Start Charge" → M-14 (Socket Detail).
+- "Plug In to Start" replaces the old "Start Charge" button → M-14 (Socket Detail shows plug-in instruction).
 - Guest: → Auth flow with deep-link back to this charger.
-- Faulted/Offline: "Start Charge" disabled, greyed, info icon with tooltip.
+- Faulted/Offline: Plug-in instruction disabled, greyed, info icon with tooltip.
 - Status communicated by both text and colour (WCAG 1.4.1).
 
 
@@ -1154,33 +1159,35 @@ Email field → confirmation message. "Back to Sign In" link.
 │  KSh 18/kWh · KSh 0.50/min  │
 │  KSh 0 session fee          │
 │  ─────────────────────────  │
-│  Current SOC: 42%           │
-│  To 80%:  ≈ 30 min          │
-│  ─────────────────────────  │
 │  Charge Target              │
 │  [──●──────────] 80%        │
 │  Cost estimate: ~KSh 32–45  │
+│  (live data from your bike  │
+│   once you plug in)         │
 │  ─────────────────────────  │
 │  Wallet: KSh 454.75  ✓      │
 │  ─────────────────────────  │
 │  ┌─────────────────────┐    │
-│  │    Start Charge →   │    │
+│  │  ⚡ Plug in to start │    │
+│  │     No tap needed   │    │
 │  └─────────────────────┘    │
 │  Idle fee: KSh 0.50/min     │
 │  after 10 min grace period  │
 └─────────────────────────────┘
 ```
 
-- Insufficient wallet → "Start Charge" disabled + "Top up at least KSh X" message + "Top Up Wallet" CTA → M-25.
+- **No "Start Charge" button.** The session starts automatically the moment the driver inserts the Type 6 DC connector. The CAN handshake triggers the OCPP `Preparing` event, which the backend uses to check the wallet and create the hold.
 - Slider `Semantics`: `"Charge target slider, 80 percent, adjust between 50 and 100."`.
-- Faulted/Offline → "Start Charge" disabled with red status badge.
+- Insufficient wallet detected on plug-in → `RemoteStopTransaction` sent, app shows "Top up at least KSh X" message + "Top Up Wallet" CTA → M-25.
+- Faulted/Offline charger → plug-in instruction replaced with status message and red badge. Driver cannot charge.
 
 ### 6.9 Charge — Active Session Screen (M-17)
 
 ```
 ┌─────────────────────────────┐
-│  Charging in Progress       │
+│  ⚡ Charging in Progress     │
 │  Westgate Mall · Outlet 1   │
+│  Started on plug-in         │
 │      ┌────────────┐         │
 │      │    73%     │         │
 │      │ (animated) │         │
@@ -1188,7 +1195,8 @@ Email field → confirmation message. "Back to Sign In" link.
 │  kWh:  2.10    Power: 6.5kW │
 │  Cost: KSh 37.80  Time: 23m │
 │  Est. remaining: ≈ 8 min    │
-│  Hold: KSh 60.00            │
+│  Held: KSh 60.00            │
+│  (you'll only pay actual use)│
 │  ┌─────────────────────┐    │
 │  │    ⏹ Stop Charging  │    │
 │  └─────────────────────┘    │
